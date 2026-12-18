@@ -89,10 +89,11 @@ python -m unittest discover -s tests -v
 python -m evals.run_evals
 ```
 
-### Start the Local API Server
+### Start the Local API & Web Dashboard
 ```bash
 python -m src.api
 ```
+Then open `http://127.0.0.1:8000` in your browser for the interactive anonymized dashboard (Pinpoint Costs, Async AI Job Recommendations, Human-in-the-Loop Feedback, and What-If Simulator).
 
 Example async job flow:
 ```bash

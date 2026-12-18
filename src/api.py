@@ -3,6 +3,7 @@
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 from urllib.parse import urlparse
 
@@ -43,6 +44,46 @@ SAMPLE_RAW_ERP_DATA: List[dict] = [
         "currency": "EUR",
         "unit_price": -5.0,
         "annual_volume": 1000,
+    },
+    {
+        "plant_id": "PLANT_A",
+        "business_unit": "POWER_SYS",
+        "finished_good": "FG-1001",
+        "material_code": "M-88120",
+        "description": "Precision Copper Busbar 12mm",
+        "currency": "EUR",
+        "unit_price": 18.40,
+        "annual_volume": 15000,
+    },
+    {
+        "plant_id": "PLANT_C",
+        "business_unit": "POWER_SYS",
+        "finished_good": "FG-2002",
+        "material_code": "M88120",
+        "description": "Precision Copper Busbar 12mm",
+        "currency": "EUR",
+        "unit_price": 13.80,
+        "annual_volume": 12000,
+    },
+    {
+        "plant_id": "PLANT_A",
+        "business_unit": "IND_AUTO",
+        "finished_good": "FG-1003",
+        "material_code": "C-44019",
+        "description": "High-Temp Polyamide Housing",
+        "currency": "SGD",
+        "unit_price": 6.20,
+        "annual_volume": 40000,
+    },
+    {
+        "plant_id": "PLANT_D",
+        "business_unit": "IND_AUTO",
+        "finished_good": "FG-3001",
+        "material_code": "C44019",
+        "description": "High-Temp Polyamide Housing",
+        "currency": "EUR",
+        "unit_price": 3.15,
+        "annual_volume": 25000,
     },
 ]
 
@@ -117,6 +158,20 @@ class WorkflowService:
         scoped = [r for r in clean_records if r.plant_id == target_plant.strip().upper()]
         return simulate_price_reductions(scoped, reductions_pct)
 
+    def get_plant_summary(self, user_id: str, target_plant: str) -> dict:
+        user = resolve_user(user_id)
+        enforce_plant_access(user, target_plant)
+        clean_records, report = cleanse_material_records(self.raw_records)
+        scoped = [r for r in clean_records if r.plant_id == target_plant.strip().upper()]
+        total_cogs = round(sum(r.cogs_eur for r in scoped), 2)
+        return {
+            "plant_id": target_plant.strip().upper(),
+            "total_cogs_eur": total_cogs,
+            "material_count": len(scoped),
+            "cleansing_report": asdict(report),
+            "materials": [asdict(r) for r in scoped],
+        }
+
 
 def make_handler(service: WorkflowService):
     class Handler(BaseHTTPRequestHandler):
@@ -170,9 +225,22 @@ def make_handler(service: WorkflowService):
 
         def do_GET(self) -> None:  # noqa: N802
             user_id = self.headers.get("X-User-Id", "")
-            path = urlparse(self.path).path
+            parsed = urlparse(self.path)
+            path = parsed.path
             try:
-                if path.startswith("/jobs/"):
+                if path in {"/", "/index.html"}:
+                    html_file = Path(__file__).resolve().parent.parent / "web" / "index.html"
+                    content = html_file.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.send_header("Content-Length", str(len(content)))
+                    self.end_headers()
+                    self.wfile.write(content)
+                elif path.startswith("/summary/"):
+                    plant_id = path.split("/summary/", 1)[1]
+                    res = service.get_plant_summary(user_id=user_id, target_plant=plant_id)
+                    self._send_json(200, res)
+                elif path.startswith("/jobs/"):
                     job_id = path.split("/jobs/", 1)[1]
                     res = service.get_job_status(user_id=user_id, job_id=job_id)
                     if res is None:

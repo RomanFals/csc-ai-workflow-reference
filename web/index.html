@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CSC AI Workflow — Anonymized Reference Dashboard</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #0f766e;
+      --accent-soft: #ccfbf1;
+      --warn: #b45309;
+      --warn-soft: #fef3c7;
+      --danger: #b91c1c;
+      --danger-soft: #fee2e2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 { font-size: 16px; margin: 0; }
+    header span { font-size: 12px; color: #94a3b8; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    select, input[type="number"], button {
+      font-family: inherit;
+      font-size: 13px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+    }
+    button.secondary {
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+    button.danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    main {
+      max-width: 1180px;
+      margin: 20px auto;
+      padding: 0 16px 40px 16px;
+      display: grid;
+      gap: 18px;
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .kpi-value { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 10px;
+    }
+    .section-title h2 { font-size: 15px; margin: 0; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .badge.warn { background: var(--warn-soft); color: var(--warn); }
+    .badge.danger { background: var(--danger-soft); color: var(--danger); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    .rec-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 12px;
+    }
+    .rec-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      background: #f8fafc;
+    }
+    .rec-head {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .rec-meta { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .rec-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .status-bar {
+      font-size: 12px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+      display: none;
+    }
+    .alert {
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 13px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Enterprise Cost-of-Supply-Chain (CSC) AI Platform</h1>
+      <span>Anonymized Reference Implementation • Data Cleansing • RBAC • Async Queue • What-If Simulator</span>
+    </div>
+    <div class="controls">
+      <label for="userSelect" style="font-size:12px;color:#cbd5e1;">Actor (RBAC):</label>
+      <select id="userSelect">
+        <option value="analyst_sg_01">analyst_sg_01 (Allowed: PLANT_A, PLANT_B)</option>
+        <option value="lead_global_01">lead_global_01 (Allowed: All Plants)</option>
+        <option value="unknown_actor">unknown_actor (Unauthorized)</option>
+      </select>
+      <select id="plantSelect">
+        <option value="PLANT_A">PLANT_A</option>
+        <option value="PLANT_C">PLANT_C</option>
+        <option value="PLANT_D">PLANT_D</option>
+      </select>
+      <button id="loadBtn" class="secondary">Load Plant Data</button>
+      <button id="runAiBtn">Run Async AI Job</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="errorBox" class="alert"></div>
+
+    <div class="kpis">
+      <div class="card">
+        <div class="kpi-label">Authorized Plant COGS</div>
+        <div class="kpi-value" id="kpiCogs">—</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Clean Materials Loaded</div>
+        <div class="kpi-value" id="kpiMaterials">—</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Dirty Records Quarantined</div>
+        <div class="kpi-value" id="kpiRejected">—</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">AI Identified Savings</div>
+        <div class="kpi-value" id="kpiSavings">—</div>
+      </div>
+    </div>
+
+    <section class="card">
+      <div class="section-title">
+        <h2>Step 1 &amp; 2: Pinpoint Costs &amp; Pre-Inference Cleansing Audit</h2>
+        <span class="badge" id="cleansingBadge">Waiting</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Material Code</th>
+            <th>Description</th>
+            <th>Finished Good</th>
+            <th>Business Unit</th>
+            <th>Unit Price (EUR)</th>
+            <th>Annual Volume</th>
+            <th>COGS (EUR)</th>
+          </tr>
+        </thead>
+        <tbody id="materialsTable">
+          <tr><td colspan="7" style="color:var(--muted);">Click "Load Plant Data" to inspect authorized materials.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <div class="section-title">
+        <h2>Step 3: Async AI Cross-Plant Recommendations (Queue + Guardrails + Human-in-the-Loop)</h2>
+        <span class="badge" id="jobBadge">Idle</span>
+      </div>
+      <div id="jobStatusBar" class="status-bar"></div>
+      <div id="recGrid" class="rec-grid">
+        <div style="color:var(--muted);font-size:13px;">Click "Run Async AI Job" to enqueue a non-blocking cross-plant recommendation job.</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-title">
+        <h2>Step 4: What-If Price Reduction Simulator</h2>
+        <button id="simulateBtn">Run Simulation</button>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:13px;">
+        <label>Material Code:</label>
+        <input id="simCode" type="text" value="S1A93636" style="padding:6px 10px;border:1px solid var(--border);border-radius:6px;" />
+        <label>Expected Price Reduction (%):</label>
+        <input id="simPct" type="number" value="15" min="0" max="100" />
+      </div>
+      <div id="simOutput" style="font-size:13px;color:var(--muted);">Run a simulation to view consolidated Finished Good, Plant, and Business Unit savings roll-up.</div>
+    </section>
+  </main>
+
+  <script>
+    const userEl = document.getElementById("userSelect");
+    const plantEl = document.getElementById("plantSelect");
+    const errorBox = document.getElementById("errorBox");
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = "block";
+    }
+    function clearError() {
+      errorBox.style.display = "none";
+    }
+    function fmtEur(v) {
+      return "€" + Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    async function loadSummary() {
+      clearError();
+      const res = await fetch(`/summary/${plantEl.value}`, {
+        headers: { "X-User-Id": userEl.value }
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showError(`RBAC Blocked (${res.status}): ${data.error}`);
+        return;
+      }
+      document.getElementById("kpiCogs").textContent = fmtEur(data.total_cogs_eur);
+      document.getElementById("kpiMaterials").textContent = data.material_count;
+      document.getElementById("kpiRejected").textContent = data.cleansing_report.rejected;
+      document.getElementById("cleansingBadge").textContent =
+        `${data.cleansing_report.accepted} Clean / ${data.cleansing_report.rejected} Rejected`;
+
+      const tbody = document.getElementById("materialsTable");
+      tbody.innerHTML = data.materials.map(m => `
+        <tr>
+          <td><strong>${m.material_code}</strong></td>
+          <td>${m.description}</td>
+          <td>${m.finished_good}</td>
+          <td>${m.business_unit}</td>
+          <td>${fmtEur(m.unit_price_eur)}</td>
+          <td>${m.annual_volume.toLocaleString()}</td>
+          <td><strong>${fmtEur(m.cogs_eur)}</strong></td>
+        </tr>
+      `).join("") || `<tr><td colspan="7">No records for this plant.</td></tr>`;
+    }
+
+    async function runAsyncJob() {
+      clearError();
+      const statusBar = document.getElementById("jobStatusBar");
+      const jobBadge = document.getElementById("jobBadge");
+      statusBar.style.display = "block";
+      statusBar.textContent = "Submitting job to async queue...";
+      jobBadge.textContent = "SUBMITTING";
+
+      const subRes = await fetch("/jobs/recommendations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-User-Id": userEl.value },
+        body: JSON.stringify({ target_plant: plantEl.value, min_confidence: 0.70 })
+      });
+      const subData = await subRes.json();
+      if (!subRes.ok) {
+        showError(`RBAC / Request Blocked (${subRes.status}): ${subData.error}`);
+        jobBadge.textContent = "BLOCKED";
+        return;
+      }
+
+      statusBar.textContent = `Job enqueued -> job_id: ${subData.job_id} | Polling GET /jobs/${subData.job_id}...`;
+      jobBadge.textContent = subData.status;
+
+      for (let i = 0; i < 30; i++) {
+        await new Promise(r => setTimeout(r, 80));
+        const pollRes = await fetch(`/jobs/${subData.job_id}`, {
+          headers: { "X-User-Id": userEl.value }
+        });
+        const pollData = await pollRes.json();
+        jobBadge.textContent = pollData.status;
+        if (pollData.status === "COMPLETED") {
+          statusBar.textContent = `Job ${subData.job_id} COMPLETED | Cleansing quarantined ${pollData.result.cleansing_report.rejected} dirty record(s).`;
+          renderRecommendations(pollData.result.recommendations);
+          return;
+        }
+        if (pollData.status === "FAILED") {
+          showError(`Job failed: ${pollData.error}`);
+          return;
+        }
+      }
+    }
+
+    function renderRecommendations(recs) {
+      const total = recs.reduce((acc, r) => acc + r.estimated_annual_savings_eur, 0);
+      document.getElementById("kpiSavings").textContent = fmtEur(total);
+      const grid = document.getElementById("recGrid");
+      if (!recs.length) {
+        grid.innerHTML = `<div style="color:var(--muted);font-size:13px;">No active recommendations (either none found or suppressed via Human-in-the-Loop feedback).</div>`;
+        return;
+      }
+      grid.innerHTML = recs.map(r => `
+        <div class="rec-card">
+          <div class="rec-head">
+            <span>${r.material_code} (${r.finished_good})</span>
+            <span class="badge">${r.savings_pct}% Savings</span>
+          </div>
+          <div class="rec-meta">
+            Benchmark from <strong>${r.source_plant}</strong> • Match: <strong>${r.material_match_pct}%</strong> • Confidence: <strong>${(r.confidence * 100).toFixed(1)}%</strong>
+          </div>
+          <div style="font-size:13px;">
+            Current: <strong>${fmtEur(r.current_price_eur)}</strong> → Benchmark: <strong>${fmtEur(r.benchmark_price_eur)}</strong><br/>
+            Est. Annual Savings: <strong style="color:var(--accent);">${fmtEur(r.estimated_annual_savings_eur)}</strong>
+          </div>
+          <div class="rec-actions">
+            <button onclick="sendFeedback('${r.target_plant}','${r.material_code}','${r.source_plant}','ADD_FOR_REVIEW')">Add for Review</button>
+            <button class="secondary" onclick="sendFeedback('${r.target_plant}','${r.material_code}','${r.source_plant}','NOT_APPLICABLE')">Not Applicable</button>
+            <button class="danger" onclick="sendFeedback('${r.target_plant}','${r.material_code}','${r.source_plant}','INCORRECT_RECOMMENDATION')">Incorrect</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function sendFeedback(targetPlant, materialCode, sourcePlant, decision) {
+      const res = await fetch("/recommendations/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-User-Id": userEl.value },
+        body: JSON.stringify({
+          target_plant: targetPlant,
+          material_code: materialCode,
+          source_plant: sourcePlant,
+          decision: decision
+        })
+      });
+      if (res.ok) {
+        await runAsyncJob();
+      }
+    }
+
+    async function runSimulation() {
+      clearError();
+      const code = document.getElementById("simCode").value.trim().toUpperCase();
+      const pct = Number(document.getElementById("simPct").value);
+      const res = await fetch("/simulate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-User-Id": userEl.value },
+        body: JSON.stringify({
+          target_plant: plantEl.value,
+          reductions_pct: { [code]: pct }
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showError(`Simulation Blocked (${res.status}): ${data.error}`);
+        return;
+      }
+      const plantStats = data.plants[plantEl.value] || { baseline_cogs_eur: 0, simulated_savings_eur: 0, cogs_reduction_pct: 0 };
+      document.getElementById("simOutput").innerHTML = `
+        <strong>Plant ${plantEl.value} Roll-Up:</strong>
+        Baseline COGS: <strong>${fmtEur(plantStats.baseline_cogs_eur)}</strong> |
+        Simulated Savings: <strong style="color:var(--accent);">${fmtEur(plantStats.simulated_savings_eur)}</strong>
+        (${plantStats.cogs_reduction_pct}% COGS reduction)
+      `;
+    }
+
+    document.getElementById("loadBtn").addEventListener("click", loadSummary);
+    document.getElementById("runAiBtn").addEventListener("click", runAsyncJob);
+    document.getElementById("simulateBtn").addEventListener("click", runSimulation);
+    loadSummary();
+  </script>
+</body>
+</html>
